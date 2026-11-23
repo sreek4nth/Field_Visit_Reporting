@@ -1,0 +1,9 @@
+{
+  "name": "field-visit-p01-acceptance",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": { "test": "node p01-acceptance.mjs" },
+  "dependencies": { "pg": "8.23.1" }
+}

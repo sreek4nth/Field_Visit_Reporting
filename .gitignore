@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.artifacts/
+.env
+.env.*
+*.user
+.DS_Store
+# P01 acceptance evidence (generated)
+tests/acceptance/p01-evidence.json
+*-repomix.md
+!baseline-repomix.md
+.vs/

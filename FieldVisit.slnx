@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FieldVisit.Api/FieldVisit.Api.csproj" />
+  </Folder>
+</Solution>
