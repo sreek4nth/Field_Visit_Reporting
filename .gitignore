@@ -9,6 +9,7 @@
 .DS_Store
 # P01 acceptance evidence (generated)
 tests/acceptance/p01-evidence.json
+tests/acceptance/p02-evidence.json
 *-repomix.md
 !baseline-repomix.md
 .vs/

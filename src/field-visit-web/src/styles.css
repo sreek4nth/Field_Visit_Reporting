@@ -102,3 +102,23 @@ button.secondary.danger { background: #f7e6df; color: #803d28; }
 .subform { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #d7e0d9; }
 .handoff { margin: .5rem 0 1rem; padding: .85rem 1rem; border-radius: .75rem; background: #edf3e9; }
 .link-box { margin-top: .6rem; font-family: ui-monospace, monospace; font-size: .85rem; }
+/* P02: Record Visit and My Visits. */
+.field-group { border: 0; margin: .85rem 0 0; padding: 0; min-width: 0; }
+.field-group legend { font-weight: 600; font-size: .95rem; padding: 0; margin-bottom: .2rem; }
+.field-group:disabled { opacity: .75; }
+textarea { width: 100%; min-height: 5rem; padding: .45rem .6rem; border: 1px solid #a9b9ae; border-radius: .5rem; background: #fbfcf9; color: inherit; font: inherit; font-weight: 400; resize: vertical; }
+textarea:focus-visible { outline: 3px solid #172c25; outline-offset: 2px; }
+.choices { list-style: none; margin: .5rem 0 0; padding: 0; max-height: 16rem; overflow-y: auto; border: 1px solid #e3e9e4; border-radius: .5rem; }
+.choices li + li { border-top: 1px solid #e3e9e4; }
+.choice { display: flex; align-items: center; gap: .6rem; min-height: 44px; padding: .4rem .6rem; font-weight: 400; cursor: pointer; }
+.choice input { width: auto; min-height: 0; margin: 0; flex: none; }
+.choice strong { display: block; overflow-wrap: anywhere; }
+.choices-inline { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.choices-inline .choice { padding-left: 0; }
+.selected-place { margin: .25rem 0 0; padding: .5rem .7rem; border-radius: .5rem; background: #edf3e9; overflow-wrap: anywhere; }
+.location-notice { margin-top: 1rem; }
+.primary-action { width: 100%; }
+.notice-box { margin-top: 1rem; padding: .85rem 1rem; border-radius: .75rem; background: #fff1d9; }
+.notice-box p { color: #5c3f10; margin: 0 0 .35rem; }
+.panel-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+.visit-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5rem; }

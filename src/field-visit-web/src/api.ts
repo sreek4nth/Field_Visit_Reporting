@@ -39,6 +39,40 @@ export interface Place {
 export interface AdminPlace extends Place {
   isActive: boolean;
 }
+export type Outcome = 'met' | 'contact_unavailable' | 'follow_up_needed';
+export type LocationStatus = 'captured' | 'unavailable';
+
+export interface VisitPayload {
+  submissionId: string;
+  placeId: string;
+  outcome: Outcome;
+  note: string | null;
+  visitedAtUtc: string;
+  location: {
+    status: LocationStatus;
+    latitude: number | null;
+    longitude: number | null;
+    accuracyMetres: number | null;
+  };
+}
+
+export interface VisitSummary {
+  id: string;
+  placeId: string;
+  placeName: string;
+  placeType: PlaceType;
+  outcome: Outcome;
+  note: string | null;
+  visitedAtUtc: string;
+  receivedAtUtc: string;
+  locationStatus: LocationStatus;
+}
+
+export interface MyVisitsToday {
+  businessDate: string;
+  timeZone: string;
+  items: VisitSummary[];
+}
 
 export class ApiError extends Error {
   constructor(
@@ -52,6 +86,11 @@ export class ApiError extends Error {
 
   get isNetwork() {
     return this.status === 0;
+  }
+  
+  /** The request may or may not have been applied: retry with the same payload. */
+  get isUncertain() {
+    return this.status === 0 || this.status === 408 || this.status >= 500;
   }
 }
 
@@ -132,6 +171,9 @@ export const api = {
   updatePlace: (id: string, name: string, type: PlaceType) =>
     send<AdminPlace>('PUT', `/admin/places/${id}`, { name, type }),
   deactivatePlace: (id: string) => send<void>('POST', `/admin/places/${id}/deactivate`),
+  
+  submitVisit: (payload: VisitPayload) => send<VisitSummary>('POST', '/visits', payload),
+  myVisitsToday: () => send<MyVisitsToday>('GET', '/visits/mine/today'),
 };
 
 export const placeTypeLabels: Record<PlaceType, string> = {
@@ -144,4 +186,15 @@ export const statusLabels: Record<AccountStatus, string> = {
   pending_activation: 'Pending activation',
   active: 'Active',
   inactive: 'Inactive',
+};
+
+export const outcomeLabels: Record<Outcome, string> = {
+  met: 'Met',
+  contact_unavailable: 'Contact unavailable',
+  follow_up_needed: 'Follow-up needed',
+};
+
+export const locationStatusLabels: Record<LocationStatus, string> = {
+  captured: 'Location captured',
+  unavailable: 'Location unavailable',
 };

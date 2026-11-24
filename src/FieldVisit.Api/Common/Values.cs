@@ -34,6 +34,20 @@ public static class AccessActions
     public static readonly string[] All =
         [OwnerProvisioned, ExecutiveProvisioned, InvitationReissued, AccountActivated, ExecutiveDeactivated];
 }
+public static class Outcomes
+{
+    public const string Met = "met";
+    public const string ContactUnavailable = "contact_unavailable";
+    public const string FollowUpNeeded = "follow_up_needed";
+    public static readonly string[] All = [Met, ContactUnavailable, FollowUpNeeded];
+}
+
+public static class LocationStatuses
+{
+    public const string Captured = "captured";
+    public const string Unavailable = "unavailable";
+    public static readonly string[] All = [Captured, Unavailable];
+}
 
 public static class Limits
 {
@@ -43,4 +57,11 @@ public static class Limits
     public const int PasswordMin = 10;
     public const int PasswordMax = 128;
     public const int PlaceSearchMax = 100;
+        public const int NoteMax = 500;
+
+    /// <summary>Allowed device clock lead over the server when a visit is first received.</summary>
+    public static readonly TimeSpan VisitClockSkew = TimeSpan.FromMinutes(15);
+
+    /// <summary>Oldest device visit time accepted, relative to server receipt.</summary>
+    public static readonly TimeSpan VisitMaxAge = TimeSpan.FromDays(7);
 }

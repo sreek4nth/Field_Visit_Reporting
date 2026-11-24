@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityUserContext<Account, Guid>(options)
 {
     public DbSet<Team> Teams => Set<Team>();
+        public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<Activation> Activations => Set<Activation>();
     public DbSet<AccessAuditEvent> AccessAuditEvents => Set<AccessAuditEvent>();
     public DbSet<Place> Places => Set<Place>();
@@ -88,6 +89,41 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             place.HasAlternateKey(p => new { p.TeamId, p.Id });
             place.HasOne<Team>().WithMany().HasForeignKey(p => p.TeamId).OnDelete(DeleteBehavior.Restrict);
             place.HasIndex(p => new { p.TeamId, p.IsActive, p.Name });
+        });
+        
+        builder.Entity<Visit>(visit =>
+        {
+            visit.ToTable("visits", table =>
+            {
+                table.HasCheckConstraint("ck_visits_outcome", InList("Outcome", Outcomes.All));
+                table.HasCheckConstraint("ck_visits_recorded_place_type", InList("RecordedPlaceType", PlaceTypes.All));
+                table.HasCheckConstraint("ck_visits_location_status", InList("LocationStatus", LocationStatuses.All));
+                table.HasCheckConstraint("ck_visits_location_shape",
+                    "(\"LocationStatus\" = 'unavailable' AND \"Latitude\" IS NULL AND \"Longitude\" IS NULL AND \"AccuracyMetres\" IS NULL) OR " +
+                    "(\"LocationStatus\" = 'captured' AND \"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"AccuracyMetres\" >= 0)");
+                table.HasCheckConstraint("ck_visits_note_length", "\"Note\" IS NULL OR (length(\"Note\") BETWEEN 1 AND 500)");
+            });
+            visit.Property(v => v.RequestFingerprint).HasMaxLength(64).IsRequired();
+            visit.Property(v => v.RecordedPlaceName).HasMaxLength(Limits.PlaceNameMax).IsRequired();
+            visit.Property(v => v.RecordedPlaceType).HasMaxLength(24).IsRequired();
+            visit.Property(v => v.Outcome).HasMaxLength(24).IsRequired();
+            visit.Property(v => v.Note).HasMaxLength(Limits.NoteMax);
+            visit.Property(v => v.LocationStatus).HasMaxLength(16).IsRequired();
+
+            // One stored visit per logical submission, scoped to the executive and team.
+            visit.HasIndex(v => new { v.TeamId, v.ExecutiveId, v.SubmissionId }).IsUnique();
+            visit.HasIndex(v => new { v.TeamId, v.VisitedAtUtc });
+            visit.HasIndex(v => new { v.TeamId, v.ExecutiveId, v.VisitedAtUtc });
+
+            // Same-team references: the database rejects a visit pointing at another team's account or place.
+            visit.HasOne<Account>().WithMany()
+                .HasForeignKey(v => new { v.TeamId, v.ExecutiveId })
+                .HasPrincipalKey(a => new { a.TeamId, a.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            visit.HasOne<Place>().WithMany()
+                .HasForeignKey(v => new { v.TeamId, v.PlaceId })
+                .HasPrincipalKey(p => new { p.TeamId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

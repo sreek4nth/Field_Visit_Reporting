@@ -232,8 +232,6 @@ namespace FieldVisit.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("TeamId", "Id");
-
                     b.HasIndex("TeamId", "IsActive", "Name");
 
                     b.ToTable("places", null, t =>
@@ -266,6 +264,93 @@ namespace FieldVisit.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("teams", (string)null);
+                });
+
+            modelBuilder.Entity("FieldVisit.Api.Data.Visit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("AccuracyMetres")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ExecutiveId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("LocationStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecordedPlaceName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("RecordedPlaceType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("VisitedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId", "PlaceId");
+
+                    b.HasIndex("TeamId", "VisitedAtUtc");
+
+                    b.HasIndex("TeamId", "ExecutiveId", "SubmissionId")
+                        .IsUnique();
+
+                    b.HasIndex("TeamId", "ExecutiveId", "VisitedAtUtc");
+
+                    b.ToTable("visits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_visits_location_shape", "(\"LocationStatus\" = 'unavailable' AND \"Latitude\" IS NULL AND \"Longitude\" IS NULL AND \"AccuracyMetres\" IS NULL) OR (\"LocationStatus\" = 'captured' AND \"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"AccuracyMetres\" >= 0)");
+
+                            t.HasCheckConstraint("ck_visits_location_status", "\"LocationStatus\" IN ('captured', 'unavailable')");
+
+                            t.HasCheckConstraint("ck_visits_note_length", "\"Note\" IS NULL OR (length(\"Note\") BETWEEN 1 AND 500)");
+
+                            t.HasCheckConstraint("ck_visits_outcome", "\"Outcome\" IN ('met', 'contact_unavailable', 'follow_up_needed')");
+
+                            t.HasCheckConstraint("ck_visits_recorded_place_type", "\"RecordedPlaceType\" IN ('office', 'doctor_clinic', 'medical_store')");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -375,6 +460,23 @@ namespace FieldVisit.Api.Data.Migrations
                     b.HasOne("FieldVisit.Api.Data.Team", null)
                         .WithMany()
                         .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FieldVisit.Api.Data.Visit", b =>
+                {
+                    b.HasOne("FieldVisit.Api.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId", "ExecutiveId")
+                        .HasPrincipalKey("TeamId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FieldVisit.Api.Data.Place", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId", "PlaceId")
+                        .HasPrincipalKey("TeamId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

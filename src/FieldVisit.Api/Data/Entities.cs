@@ -63,3 +63,30 @@ public sealed class Place
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 }
+
+/// <summary>
+/// One committed field visit (Set 02 03_Domain_Persistence_and_Reports.md). The recorded place name and
+/// type are copied at the first commit so later place edits keep historical classifications.
+/// </summary>
+public sealed class Visit
+{
+    public Guid Id { get; set; }
+    public Guid TeamId { get; set; }
+    public Guid ExecutiveId { get; set; }
+    public Guid PlaceId { get; set; }
+    public Guid SubmissionId { get; set; }
+
+    /// <summary>SHA-256 of the normalized request, used to tell a matching replay from changed content.</summary>
+    public required string RequestFingerprint { get; set; }
+
+    public required string RecordedPlaceName { get; set; }
+    public required string RecordedPlaceType { get; set; }
+    public required string Outcome { get; set; }
+    public string? Note { get; set; }
+    public DateTime VisitedAtUtc { get; set; }
+    public DateTime ReceivedAtUtc { get; set; }
+    public required string LocationStatus { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double? AccuracyMetres { get; set; }
+}

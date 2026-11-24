@@ -264,9 +264,16 @@ async function main() {
 
   const lookA = await exec1.req('GET', '/api/v1/places?q=lake');
   const lookB = await ownerB.req('GET', '/api/v1/places?q=Lake');
-  check('Executive place lookup is limited to own team', lookA.status === 200 && lookA.body.length === 1 && lookA.body[0].id === pClinic.id && lookA.body[0].type === 'doctor_clinic',
-    lookA.body?.map((p) => p.name).join(', '));
-  check('Owner B lookup sees only team B place', lookB.status === 200 && lookB.body.length === 1 && lookB.body[0].id === pB.id);
+    // Repeatable on a database that already holds earlier runs: check membership by team, not a fixed count.
+  const teamOf = async (ids) => (await q('SELECT DISTINCT "TeamId" FROM places WHERE "Id" = ANY($1)', [ids])).map((r) => r.TeamId);
+  const lookATeams = await teamOf(lookA.body?.map((p) => p.id) ?? []);
+  const lookBTeams = await teamOf(lookB.body?.map((p) => p.id) ?? []);
+  check('Executive place lookup is limited to own team',
+    lookA.status === 200 && lookA.body.some((p) => p.id === pClinic.id && p.type === 'doctor_clinic') && !lookA.body.some((p) => p.id === pB.id) &&
+    lookATeams.length === 1 && lookATeams[0] === A.teamId, lookA.body?.map((p) => p.name).join(', '));
+  check('Owner B lookup sees only team B places',
+    lookB.status === 200 && lookB.body.some((p) => p.id === pB.id) && !lookB.body.some((p) => p.id === pClinic.id) &&
+    lookBTeams.length === 1 && lookBTeams[0] === B.teamId);
   const wildcard = await exec1.req('GET', '/api/v1/places?q=%25');
   check('Search text is literal (no wildcard injection)', wildcard.status === 200 && wildcard.body.length === 0, `q=% returned ${wildcard.body?.length}`);
   const allA = await exec1.req('GET', '/api/v1/places');
