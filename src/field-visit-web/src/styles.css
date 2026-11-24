@@ -122,3 +122,43 @@ textarea:focus-visible { outline: 3px solid #172c25; outline-offset: 2px; }
 .notice-box p { color: #5c3f10; margin: 0 0 .35rem; }
 .panel-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
 .visit-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5rem; }
+/* P03: owner navigation, Visit Reports and Visit detail. */
+.tabs { display: flex; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid #d6e0d9; }
+.tabs a { padding: .6rem 1rem; min-height: 44px; box-sizing: border-box; color: #15594a; text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+.tabs a[aria-current="page"] { color: #172c25; border-bottom-color: #15594a; }
+.tabs a:focus-visible { outline: 3px solid #172c25; outline-offset: 2px; }
+.filters { display: grid; gap: .25rem .75rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.filters .field { margin-top: .5rem; }
+.date-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; grid-column: 1 / -1; }
+.date-pair .field { margin-top: 0; }
+.report-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin-top: .75rem; }
+.report-toolbar .hint { margin: 0; }
+.report.is-stale { opacity: .7; }
+.summary { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); margin: 1rem 0; }
+.stat { padding: .75rem .9rem; border-radius: .75rem; background: #edf3e9; min-width: 0; }
+.stat-label { display: block; font-size: .85rem; color: #51665d; }
+.stat-value { display: block; font-size: 2rem; font-weight: 700; line-height: 1.2; }
+.group-list { list-style: none; margin: .25rem 0 0; padding: 0; }
+.group-list li { display: flex; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.report-rows li { border-top: 1px solid #e3e9e4; }
+.report-row { width: 100%; min-height: 44px; margin: 0; padding: .7rem .25rem; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; grid-template-areas: "time main badge" "time outcome outcome"; gap: .1rem .75rem; align-items: center; }
+.report-row:hover { background: #f6f9f5; }
+.report-row:focus-visible { outline: 3px solid #172c25; outline-offset: -3px; }
+.report-row .visit-time { grid-area: time; }
+.report-row .row-main { grid-area: main; }
+.report-row .row-outcome { grid-area: outcome; font-size: .9rem; }
+.report-row .badge { grid-area: badge; }
+/* Owner pages get a wider reading area; executive pages keep the narrow phone layout. */
+.shell:has(.tabs), body:has(.tabs) .topbar-inner { max-width: 64rem; }
+@media (min-width: 48rem) {
+  .report-row { grid-template-columns: 5.5rem minmax(0, 1fr) 10rem 7.5rem; grid-template-areas: "time main outcome badge"; }
+  .report-row .badge { justify-self: start; }
+}
+.pager { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: 1rem; }
+.detail { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: .5rem 1rem; margin: 1rem 0 0; }
+.detail dt { font-weight: 600; color: #51665d; }
+.detail dd { margin: 0; overflow-wrap: anywhere; }
+.detail .note { white-space: pre-wrap; }
+.coords { display: block; margin-top: .35rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 24rem) { .detail { grid-template-columns: 1fr; } .detail dd { margin-bottom: .4rem; } }

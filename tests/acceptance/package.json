@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.12.0" },
-  "scripts": { "test": "node p01-acceptance.mjs", "test:p02": "node p02-acceptance.mjs" },
+    "scripts": { "test": "node p01-acceptance.mjs", "test:p02": "node p02-acceptance.mjs", "test:p03": "node p03-acceptance.mjs" },
   "dependencies": { "pg": "8.23.1" }
 }

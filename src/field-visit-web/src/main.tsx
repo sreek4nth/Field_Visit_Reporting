@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ActivatePage } from './ActivatePage';
 import { api, ApiError, resetRequestToken, type Session } from './api';
 import { ExecutiveHome } from './ExecutiveHome';
+import { OwnerReports } from './OwnerReports';
 import { OwnerSetup } from './OwnerSetup';
 import { SignInPage } from './SignInPage';
 import './styles.css';
@@ -38,7 +39,7 @@ function usePath(): [string, Navigate] {
 }
 
 function homeFor(session: Session) {
-  return session.role === 'owner' ? '/setup' : '/visit';
+  return session.role === 'owner' ? '/reports' : '/visit';
 }
 
 function App() {
@@ -74,8 +75,8 @@ function App() {
     if (session === undefined || path === '/activate') return;
     if (session === null && path !== '/sign-in') navigate('/sign-in', true);
     if (session && (path === '/' || path === '/sign-in')) navigate(homeFor(session), true);
-    if (session?.role === 'executive' && path === '/setup') navigate('/visit', true);
-    if (session?.role === 'owner' && path === '/visit') navigate('/setup', true);
+    if (session?.role === 'executive' && path === '/visit') navigate('/visit', true);
+    if (session?.role === 'owner' && path !== '/reports' && path !== '/setup') navigate('/reports', true);
   }, [session, path, navigate]);
 
   const onSignedIn = (next: Session) => {
@@ -114,7 +115,17 @@ function App() {
   } else if (connection === 'connected' && session === null) {
     content = <SignInPage notice={notice} onSignedIn={onSignedIn} />;
   } else if (connection === 'connected' && session?.role === 'owner') {
-    content = <OwnerSetup onSessionEnded={onSessionEnded} />;
+        content = (
+      <>
+        <nav className="tabs" aria-label="Owner">
+          <a href="/reports" aria-current={path === '/setup' ? undefined : 'page'}
+            onClick={(e) => { e.preventDefault(); navigate('/reports'); }}>Reports</a>
+          <a href="/setup" aria-current={path === '/setup' ? 'page' : undefined}
+            onClick={(e) => { e.preventDefault(); navigate('/setup'); }}>Setup</a>
+        </nav>
+        {path === '/setup' ? <OwnerSetup onSessionEnded={onSessionEnded} /> : <OwnerReports onSessionEnded={onSessionEnded} />}
+      </>
+    );
   } else if (connection === 'connected' && session?.role === 'executive') {
     content = <ExecutiveHome onSessionEnded={onSessionEnded} />;
   }

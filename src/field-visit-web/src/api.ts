@@ -74,6 +74,41 @@ export interface MyVisitsToday {
   items: VisitSummary[];
 }
 
+export interface ReportQuery {
+  from?: string;
+  to?: string;
+  executiveId?: string;
+  placeType?: PlaceType;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ReportRow extends Omit<VisitSummary, 'receivedAtUtc'> {
+  executiveId: string;
+  executiveName: string;
+}
+
+export interface VisitReport {
+  timeZone: string;
+  from: string;
+  to: string;
+  totalVisits: number;
+  byDay: { date: string; count: number }[];
+  byExecutive: { executiveId: string; executiveName: string; count: number }[];
+  page: number;
+  pageSize: number;
+  items: ReportRow[];
+}
+
+export interface VisitDetail extends ReportRow {
+  receivedAtUtc: string;
+  location: {
+    status: LocationStatus;
+    latitude: number | null;
+    longitude: number | null;
+    accuracyMetres: number | null;
+  };
+}
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -173,8 +208,49 @@ export const api = {
   deactivatePlace: (id: string) => send<void>('POST', `/admin/places/${id}/deactivate`),
   
   submitVisit: (payload: VisitPayload) => send<VisitSummary>('POST', '/visits', payload),
-  myVisitsToday: () => send<MyVisitsToday>('GET', '/visits/mine/today'),
+    myVisitsToday: () => send<MyVisitsToday>('GET', '/visits/mine/today'),
+
+  visitReport: (query: ReportQuery) => send<VisitReport>('GET', `/reports/visits${toQueryString(query)}`),
+  visitDetail: (id: string) => send<VisitDetail>('GET', `/reports/visits/${encodeURIComponent(id)}`),
+  exportVisits: (query: ReportQuery) => downloadCsv(`/reports/visits/export${toQueryString({ ...query, page: undefined, pageSize: undefined })}`),
 };
+
+function toQueryString(query: ReportQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+/** Fetches the whole CSV before handing it to the browser, so an interrupted download is reported as a failure. */
+async function downloadCsv(path: string): Promise<{ fileName: string; blob: Blob }> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      headers: { Accept: 'text/csv, application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'The download could not start. Check your connection and try again.');
+  }
+  if (!response.ok) {
+    const data = response.headers.get('content-type')?.includes('json') ? await response.json().catch(() => null) : null;
+    throw new ApiError(response.status, data?.code ?? `http_${response.status}`, data?.title ?? 'The download failed. Try again.', data?.errors ?? {});
+  }
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch {
+    throw new ApiError(0, 'network', 'The download was interrupted. Try again.');
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  return { fileName: match ? decodeURIComponent(match[1]) : 'visits.csv', blob };
+}
 
 export const placeTypeLabels: Record<PlaceType, string> = {
   office: 'Office',

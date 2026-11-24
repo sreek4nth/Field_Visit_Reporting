@@ -4,6 +4,7 @@ using FieldVisit.Api.Cli;
 using FieldVisit.Api.Common;
 using FieldVisit.Api.Data;
 using FieldVisit.Api.Endpoints;
+using FieldVisit.Api.Reports;
 using FieldVisit.Api.Visits;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<VisitService>();
+builder.Services.AddScoped<ReportService>();
 
 // Same-origin cookie session for the PWA (Set 02 05_Architecture_and_Platform.md, Identity).
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -166,6 +168,7 @@ api.MapGet("/status", (HttpContext context) =>
 api.MapSessionEndpoints();
 api.MapSetupEndpoints();
 api.MapVisitEndpoints();
+api.MapReportEndpoints();
 
 // Unknown API routes stay 404; other unknown paths load the PWA so client routes work on reload.
 app.MapFallback("/api/{**rest}", () => Problems.NotFound());

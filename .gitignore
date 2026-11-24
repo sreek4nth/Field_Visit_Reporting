@@ -10,6 +10,8 @@
 # P01 acceptance evidence (generated)
 tests/acceptance/p01-evidence.json
 tests/acceptance/p02-evidence.json
+tests/acceptance/p03-evidence.json
+tests/acceptance/p03-sample.csv
 *-repomix.md
 !baseline-repomix.md
 .vs/
