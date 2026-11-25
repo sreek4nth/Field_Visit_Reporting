@@ -163,12 +163,12 @@ function ExecutivesSection({ onSessionEnded }: { onSessionEnded: SessionEnded })
             <li key={executive.id} className="row">
               <div className="row-main">
                 <strong>{executive.displayName}</strong>
-                <span className="subline">{executive.email}</span>
+                                <span className="subline">{executive.email}</span>
               </div>
               <span className={`badge badge-${executive.status}`}>{statusLabels[executive.status]}</span>
               {executive.status !== 'inactive' && confirmingId !== executive.id && (
                 <div className="actions">
-                  {executive.status === 'pending_activation' && (
+                                    {(executive.status === 'pending_activation' || executive.needsNewLink) && (
                     <button type="button" className="secondary" disabled={rowBusy === executive.id} onClick={() => void reissue(executive)}>
                       New activation link
                     </button>

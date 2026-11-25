@@ -25,7 +25,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{html,js,css,png}'],
-        navigateFallbackDenylist: [/^\/api(?:\/|\?|$)/, /^\/health(?:\/|\?|$)/],
+                navigateFallbackDenylist: [/^\/api(?:\/|\?|$)/, /^\/health(?:\/|\?|$)/, /^\/__\//],
         cleanupOutdatedCaches: true,
       },
     }),
@@ -34,9 +34,9 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    proxy: {
+       proxy: {
       '/api': 'http://127.0.0.1:5080',
-            '/health': 'http://127.0.0.1:5080',
+      '/health': 'http://127.0.0.1:5080',
     },
   },
 });

@@ -15,3 +15,17 @@ tests/acceptance/p03-sample.csv
 *-repomix.md
 !baseline-repomix.md
 .vs/
+# P3.1 Firebase: keep the non-secret environment files, ignore local values and emulator logs
+!.env.emulator
+!.env.production.example
+!functions/.env.example
+!functions/.env.demo-field-visit
+.firebase/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+emulator-data/
+tools/import-*.json
+tools/reconcile-*.json
+tests/firebase/f031-*.json
+tests/firebase/f031-*.csv

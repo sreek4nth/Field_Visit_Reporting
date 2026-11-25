@@ -1,4 +1,8 @@
-// Same-origin JSON client. Session cookies are HttpOnly; the request-verification token is kept in memory only.
+// Same-origin JSON client (P3.1 Firebase adapter). Sign-in uses Firebase Authentication; every API request carries
+// the current Firebase ID token as a bearer token. Paths, payloads and error codes are unchanged from P03, so the
+// views are unchanged. Bearer tokens are not sent automatically by the browser, so no CSRF token is needed.
+import { signInWithEmailAndPassword, signOut as firebaseSignOut } from 'firebase/auth';
+import { auth } from './firebase';
 
 export type Role = 'owner' | 'executive';
 export type AccountStatus = 'pending_activation' | 'active' | 'inactive';
@@ -18,6 +22,8 @@ export interface Executive {
   email: string;
   status: AccountStatus;
   invitationExpiresAtUtc: string | null;
+  /** Imported active account without a Firebase credential: the owner sends a new link. */
+  needsNewLink?: boolean;
 }
 
 export interface NewExecutive extends Executive {
@@ -39,6 +45,7 @@ export interface Place {
 export interface AdminPlace extends Place {
   isActive: boolean;
 }
+
 export type Outcome = 'met' | 'contact_unavailable' | 'follow_up_needed';
 export type LocationStatus = 'captured' | 'unavailable';
 
@@ -109,6 +116,7 @@ export interface VisitDetail extends ReportRow {
     accuracyMetres: number | null;
   };
 }
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -122,33 +130,34 @@ export class ApiError extends Error {
   get isNetwork() {
     return this.status === 0;
   }
-  
+
   /** The request may or may not have been applied: retry with the same payload. */
   get isUncertain() {
     return this.status === 0 || this.status === 408 || this.status >= 500;
   }
 }
 
-let requestToken: string | null = null;
-
-/** Call after any identity change (sign-in, sign-out, activation). */
+/** Kept for the existing call sites; there is no request-verification token with bearer authentication. */
 export function resetRequestToken() {
-  requestToken = null;
+  // no-op since P3.1
 }
 
-async function getRequestToken(): Promise<string> {
-  if (!requestToken) {
-    const result = await send<{ requestToken: string }>('GET', '/session/csrf');
-    requestToken = result.requestToken;
+async function bearer(): Promise<string | null> {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    throw new ApiError(0, 'network', 'The server could not be reached. Check your connection and try again.');
   }
-  return requestToken;
 }
 
-async function send<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
-  const isMutation = method !== 'GET';
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (isMutation) headers['X-CSRF-TOKEN'] = await getRequestToken();
+  const token = await bearer();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   let response: Response;
   try {
@@ -157,7 +166,7 @@ async function send<T>(method: string, path: string, body?: unknown, retried = f
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
-      credentials: 'same-origin',
+      credentials: 'omit',
       signal: AbortSignal.timeout(15000),
     });
   } catch {
@@ -169,20 +178,28 @@ async function send<T>(method: string, path: string, body?: unknown, retried = f
 
   if (!response.ok) {
     const code: string = data?.code ?? `http_${response.status}`;
-    if (isMutation && !retried && code === 'request_verification_failed') {
-      resetRequestToken();
-      return send<T>(method, path, body, true);
-    }
+    // The account was deactivated or changed: drop the local Firebase session so it is not reused.
+    if (response.status === 401 && token) await firebaseSignOut(auth).catch(() => undefined);
     throw new ApiError(response.status, code, data?.title ?? 'Something went wrong. Try again.', data?.errors ?? {});
   }
 
   return data as T;
 }
 
+/** Maps Firebase Authentication errors to the P03 sign-in errors. */
+function signInError(error: unknown): ApiError {
+  const code = (error as { code?: string })?.code ?? '';
+  if (code === 'auth/too-many-requests') return new ApiError(429, 'too_many_attempts', 'Too many attempts. Wait a minute and try again.');
+  if (code === 'auth/network-request-failed') return new ApiError(0, 'network', 'The server could not be reached. Check your connection and try again.');
+  return new ApiError(401, 'invalid_credentials', 'The email or password is not correct.');
+}
+
 export const api = {
   status: () => send<{ service: string; status: string }>('GET', '/status'),
 
   getSession: async (): Promise<Session | null> => {
+    await auth.authStateReady();
+    if (!auth.currentUser) return null;
     try {
       return await send<Session>('GET', '/session');
     } catch (error) {
@@ -190,8 +207,25 @@ export const api = {
       throw error;
     }
   },
-  signIn: (email: string, password: string) => send<Session>('POST', '/session', { email, password }),
-  signOut: () => send<void>('DELETE', '/session'),
+  signIn: async (email: string, password: string): Promise<Session> => {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error) {
+      throw signInError(error);
+    }
+    try {
+      return await send<Session>('GET', '/session');
+    } catch (error) {
+      // Signed in to Firebase but the account is not active here (inactive, not yet activated, or imported
+      // without a credential): same answer as a wrong password, and no session is kept.
+      await firebaseSignOut(auth).catch(() => undefined);
+      if (error instanceof ApiError && error.status === 401) throw new ApiError(401, 'invalid_credentials', 'The email or password is not correct.');
+      throw error;
+    }
+  },
+  signOut: async (): Promise<void> => {
+    await firebaseSignOut(auth);
+  },
   redeem: (token: string, password: string) => send<void>('POST', '/activations/redeem', { token, password }),
 
   listExecutives: () => send<Executive[]>('GET', '/admin/executives'),
@@ -206,9 +240,9 @@ export const api = {
   updatePlace: (id: string, name: string, type: PlaceType) =>
     send<AdminPlace>('PUT', `/admin/places/${id}`, { name, type }),
   deactivatePlace: (id: string) => send<void>('POST', `/admin/places/${id}/deactivate`),
-  
+
   submitVisit: (payload: VisitPayload) => send<VisitSummary>('POST', '/visits', payload),
-    myVisitsToday: () => send<MyVisitsToday>('GET', '/visits/mine/today'),
+  myVisitsToday: () => send<MyVisitsToday>('GET', '/visits/mine/today'),
 
   visitReport: (query: ReportQuery) => send<VisitReport>('GET', `/reports/visits${toQueryString(query)}`),
   visitDetail: (id: string) => send<VisitDetail>('GET', `/reports/visits/${encodeURIComponent(id)}`),
@@ -226,12 +260,13 @@ function toQueryString(query: ReportQuery): string {
 
 /** Fetches the whole CSV before handing it to the browser, so an interrupted download is reported as a failure. */
 async function downloadCsv(path: string): Promise<{ fileName: string; blob: Blob }> {
+  const token = await bearer();
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
-      headers: { Accept: 'text/csv, application/json' },
+      headers: { Accept: 'text/csv, application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       cache: 'no-store',
-      credentials: 'same-origin',
+      credentials: 'omit',
       signal: AbortSignal.timeout(60000),
     });
   } catch {

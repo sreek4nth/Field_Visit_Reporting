@@ -1,0 +1,15 @@
+{
+  "name": "field-visit-firebase-acceptance",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "test": "node f031-acceptance.mjs",
+    "test:migration": "node f031-migration.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.1",
+    "pg": "8.23.1"
+  }
+}
