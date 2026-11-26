@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ActivatePage } from './ActivatePage';
 import { api, ApiError, resetRequestToken, type Session } from './api';
 import { ExecutiveHome } from './ExecutiveHome';
+import { firebaseEnvironment } from './firebase';
 import { OwnerReports } from './OwnerReports';
 import { OwnerSetup } from './OwnerSetup';
 import { SignInPage } from './SignInPage';
@@ -153,9 +154,12 @@ function App() {
         <section className="connection" aria-labelledby="connection-title">
           <h2 id="connection-title">Server connection</h2>
           <p role="status" data-state={connection}>{connectionMessages[connection]}</p>
-          {connection === 'unavailable' && (
+                   {connection === 'unavailable' && (
             <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           )}
+          <p className="release" title={`Built ${__APP_BUILT_AT__}`}>
+            Version {__APP_REVISION__} · {firebaseEnvironment.emulator ? 'emulator' : firebaseEnvironment.projectId}
+          </p>
         </section>
       </main>
     </>

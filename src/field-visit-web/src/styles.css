@@ -162,3 +162,9 @@ textarea:focus-visible { outline: 3px solid #172c25; outline-offset: 2px; }
 .detail .note { white-space: pre-wrap; }
 .coords { display: block; margin-top: .35rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 24rem) { .detail { grid-template-columns: 1fr; } .detail dd { margin-bottom: .4rem; } }
+
+.release {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: #5b6b63;
+}
