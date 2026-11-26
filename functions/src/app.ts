@@ -2,6 +2,7 @@
 // Paths, JSON bodies, status codes and Problem Details `code` values are unchanged (docs/P031_OPERATION_MAP.md).
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { me, requireAccount } from './access.js';
+import { clientAddress } from './client-address.js';
 import * as accounts from './accounts.js';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './firebase.js';
@@ -23,30 +24,43 @@ function idParam(req: Request): string {
   return id;
 }
 
+/** Adds one attempt to a per-minute counter and returns the new count (fail closed: errors count as over the limit). */
+async function countAttempt(key: string, window: number): Promise<number> {
+  const ref = db.collection('rateLimits').doc(`${key}_${window}`);
+  try {
+    // Atomic increment instead of a transaction: a burst on one counter cannot abort with contention errors.
+    // Reading after the increment can only over-count, never under-count.
+    await ref.set({ count: FieldValue.increment(1), expiresAt: Timestamp.fromMillis((window + 2) * 60_000) }, { merge: true });
+    return ((await ref.get()).get('count') as number | undefined) ?? Number.MAX_SAFE_INTEGER;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
+  }
+}
+
 /**
  * Public activation endpoint limiter, shared by all function instances through Firestore (sign-in throttling is done by
- * Firebase Auth). One counter document per caller per minute; the IP is stored only as a hash.
- * Atomic increments instead of a transaction: a burst on one counter cannot abort with contention errors. Reading after
- * the increment can only over-count, never under-count. If the counter cannot be updated, the request is refused (fail closed).
+ * Firebase Auth). Two counters per minute: one per caller address (stored only as a hash) and one per activation link,
+ * which no forwarding header can influence.
  */
 async function throttleRedeem(req: Request) {
-  const limit = Number(process.env.CREDENTIAL_PERMITS_PER_MINUTE ?? 20);
-  const ip = (req.get('x-forwarded-for') ?? req.ip ?? 'unknown').split(',')[0].trim();
+  const perCaller = Number(process.env.CREDENTIAL_PERMITS_PER_MINUTE ?? 20);
+  const perLink = Number(process.env.ACTIVATION_LINK_ATTEMPTS_PER_MINUTE ?? 10);
   const window = Math.floor(Date.now() / 60_000);
-  const ref = db.collection('rateLimits').doc(`redeem_${sha256Hex(ip).slice(0, 32)}_${window}`);
-  let count: number;
-  try {
-    await ref.set({ count: FieldValue.increment(1), expiresAt: Timestamp.fromMillis((window + 2) * 60_000) }, { merge: true });
-    count = ((await ref.get()).get('count') as number | undefined) ?? Number.MAX_SAFE_INTEGER;
-  } catch {
-    count = Number.MAX_SAFE_INTEGER;
-  }
-  if (count > limit) throw Problems.tooManyAttempts();
+  const token = bodyOf(req).token;
+  // Only the number of forwarded entries is logged (no addresses): used once in P3.2 to measure FORWARDED_TRUSTED_ENTRIES.
+  const forwardedEntries = (req.get('x-forwarded-for') ?? '').split(',').filter((s) => s.trim()).length;
+  console.log(JSON.stringify({ event: 'activation_attempt', forwardedEntries }));
+  const [byCaller, byLink] = await Promise.all([
+    countAttempt(`redeem_${sha256Hex(clientAddress(req.get('x-forwarded-for'), req.socket.remoteAddress, Number(process.env.FORWARDED_TRUSTED_ENTRIES ?? 0))).slice(0, 32)}`, window),
+    typeof token === 'string' && token.length > 0 ? countAttempt(`redeem_link_${sha256Hex(token).slice(0, 32)}`, window) : Promise.resolve(0),
+  ]);
+  if (byCaller > perCaller || byLink > perLink) throw Problems.tooManyAttempts();
 }
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', true);
+  app.set('trust proxy', false); // forwarded addresses are read only by clientAddress()
   app.use(express.json({ limit: '64kb' }));
   app.use((_req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');

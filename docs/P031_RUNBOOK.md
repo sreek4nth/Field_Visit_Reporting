@@ -76,9 +76,13 @@ Only fictional names, emails and places are used until the product owner approve
 4. **Web settings**: copy `src\field-visit-web\.env.production.example` to `.env.production.local`; fill from Project settings → Your apps → Web app. Leave the emulator URL empty.
 5. **Rules and indexes first**: `firebase.cmd deploy --only firestore:rules,firestore:indexes --project pilot`. Wait until the four `visits` indexes show **Enabled** in the console.
 6. **Functions**: `firebase.cmd deploy --only functions --project pilot` (builds `functions` first). If account operations fail with a permission error, grant the function's runtime service account the roles *Firebase Authentication Admin* and *Cloud Datastore User*.
+   Then measure the forwarding chain: send one activation attempt **with** a made-up header
+   (`curl.exe -X POST -H "Content-Type: application/json" -H "X-Forwarded-For: 192.0.2.1" -d "{\"token\":\"x\",\"password\":\"xxxxxxxxxx\"}" https://<project-id>.web.app/api/v1/activations/redeem`)
+   and read the `activation_attempt` log line in Cloud Logging: `FORWARDED_TRUSTED_ENTRIES = forwardedEntries - 1`.
+   Set it in `functions\.env.<project-id>`, redeploy functions, and repeat the forged-header throttling check against the hosted URL.
 7. **PWA**: `npm.cmd --prefix src\field-visit-web run build`, then `firebase.cmd deploy --only hosting --project pilot`.
 8. **Data**: `gcloud auth application-default login`, then option A or B from §6 with `--project <id>`.
-9. **Smoke check**: `https://<project-id>.web.app/health` → `Healthy`; owner sign-in; add place and executive; activate on a phone; save a visit; owner report and CSV.
+9. **Smoke check**: `https://<project-id>.web.app/health` → `Healthy`; owner sign-in; add place and executive; activate on a phone; save a visit; owner report and CSV. Include a realistic concurrency check against the hosted pilot (several executives saving and retrying at the same time), since the local emulator cannot show this.
 10. **Rollback**: `firebase.cmd hosting:rollback --project pilot` for the PWA; redeploy the previous tagged functions source for the API. Keep the P03 build available until P3.2 is accepted.
 
 Credentials stay outside the repository: no service-account keys are needed (Application Default Credentials and `firebase login`).

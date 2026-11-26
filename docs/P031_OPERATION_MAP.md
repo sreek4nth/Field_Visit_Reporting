@@ -14,7 +14,7 @@ The React PWA keeps its views, routes and labels. Only the session and request a
 | Business account | `accounts` row | `accounts/{accountId}`; Firebase UID **=** business account ID (stable mapping, also stored as `authUid`) |
 | Role, team, state | Reloaded from PostgreSQL on every request + security stamp | Reloaded from Firestore on every request; ID token verified with revocation check |
 | Data | PostgreSQL tables, FKs, check constraints | Firestore collections (plus `rateLimits` for the activation limiter); integrity enforced in function transactions; client access denied by rules |
-| Sign-in throttling | ASP.NET rate limiter + Identity lockout | Firebase Auth built-in abuse protection (`auth/too-many-requests` → 429 `too_many_attempts`); activation redeem keeps its own per-minute limiter, shared by all function instances through Firestore `rateLimits` |
+| Sign-in throttling | ASP.NET rate limiter + Identity lockout | Firebase Auth built-in abuse protection (`auth/too-many-requests` → 429 `too_many_attempts`); activation redeem keeps its own per-minute limits (per caller address and per activation link), shared by all function instances through Firestore `rateLimits`; the caller address uses only `X-Forwarded-For` entries appended by Google/Firebase (`FORWARDED_TRUSTED_ENTRIES`), never caller-written ones |
 | Operator CLI | `dotnet FieldVisit.Api.dll bootstrap-owner` | `node tools/fv-admin.mjs bootstrap-owner` (Admin SDK) |
 
 ## 2. Endpoint map

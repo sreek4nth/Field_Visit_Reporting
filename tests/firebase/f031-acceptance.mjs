@@ -521,21 +521,43 @@ async function main() {
   check('Unavailable-location save is counted in owner Today (team B save not counted)', nishaSave.status === 201 && visibleMs !== null && todayAfter === todayBefore + 1,
     `visible ${visibleMs} ms after confirmation; total ${todayBefore} -> ${todayAfter}`);
 
-  // Activation throttling (sign-in throttling is Firebase Auth's own protection and is not emulated).
-  section('F031-03', 'Activation throttling');
-   // Waves of 5 parallel attempts (the local Functions emulator times out on a large simultaneous burst). Up to 130 attempts,
-  // so at least one minute-window exceeds the limit even if the run crosses a minute boundary; stops after 5 refusals.
+   // Activation throttling (sign-in throttling is Firebase Auth's own protection and is not emulated).
+  section('F031-03', 'Activation throttling and forged forwarding headers');
+  const { clientAddress } = await import('../../functions/lib/client-address.js');
+  const addressCases = [
+    ['header ignored when nothing trusted appends (emulator)', clientAddress('203.0.113.7', '10.0.0.1', 0), '10.0.0.1'],
+    ['forged prefix cannot move the selected entry', clientAddress('6.6.6.6, 7.7.7.7, 1.2.3.4, 35.1.1.1', undefined, 2), '1.2.3.4'],
+    ['same caller without a forged prefix', clientAddress('1.2.3.4, 35.1.1.1', undefined, 2), '1.2.3.4'],
+    ['header shorter than the trusted part falls back to the socket', clientAddress('35.1.1.1', '10.0.0.1', 2), '10.0.0.1'],
+  ];
+  check('Caller address uses only entries appended by trusted infrastructure', addressCases.every(([, got, want]) => got === want),
+    addressCases.map(([n, got]) => `${n}: ${got}`).join('; '));
+  const forgedXff = () => `203.0.113.${1 + Math.floor(Math.random() * 254)}, 198.51.100.${1 + Math.floor(Math.random() * 254)}`;
+  const redeemAs = (token, xff) => fetch(`${BASE}/api/v1/activations/redeem`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': xff }, body: JSON.stringify({ token, password: EXEC_PASSWORD }),
+  }).then(async (r) => ({ status: r.status, code: (await r.json().catch(() => ({}))).code ?? '' }));
+  // Start in a fresh minute window so earlier activations in the suite do not count.
+  await sleep(60_000 - (Date.now() % 60_000) + 500);
+  // Per link: one link, a different forged address on every attempt.
+  const linkToken = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '').slice(0, 11);
+  const perLink = [];
+  for (let i = 0; i < 12; i++) perLink.push(await redeemAs(linkToken, forgedXff()));
+  const linkStatuses = perLink.map((r) => r.status);
+  evidence.activationPerLink = linkStatuses;
+  check('One link: attempts beyond 10 per minute are refused even with a new forged address each time',
+    linkStatuses.slice(0, 10).every((s) => s === 400) && linkStatuses.slice(10).every((s) => s === 429), linkStatuses.join(','));
+  // Per caller: a new random link and a new forged address on every attempt, in waves of 5 (the local Functions emulator
+  // times out on a large simultaneous burst). Up to 130 attempts so one minute-window exceeds the limit even across a boundary.
   const burst = [];
   while (burst.length < 130 && burst.filter((r) => r.status === 429).length < 5) {
-    burst.push(...await Promise.all(Array.from({ length: 5 }, () =>
-      anon().req('POST', '/api/v1/activations/redeem', { token: 'y'.repeat(43), password: EXEC_PASSWORD }))));
+    burst.push(...await Promise.all(Array.from({ length: 5 }, () => redeemAs(randomUUID().replaceAll('-', '') + 'abcdefghijk', forgedXff()))));
   }
-  const throttled = burst.filter((r) => r.status === 429 && code(r) === 'too_many_attempts').length;
+  const throttled = burst.filter((r) => r.status === 429 && r.code === 'too_many_attempts').length;
   const firstRefusal = burst.findIndex((r) => r.status === 429) + 1;
   const burstStatuses = {};
   for (const r of burst) burstStatuses[r.status] = (burstStatuses[r.status] ?? 0) + 1;
-  evidence.activationBurst = { attempts: burst.length, firstRefusalAtAttempt: firstRefusal, statuses: burstStatuses };
-  check('Rapid activation attempts are throttled with 429', throttled > 0 && burst.every((r) => r.status === 400 || r.status === 429),
+  evidence.activationBurst = { attempts: burst.length, firstRefusalAtAttempt: firstRefusal, statuses: burstStatuses, forgedForwardedFor: true };
+  check('Forged X-Forwarded-For values do not bypass the per-caller limit (429)', throttled > 0 && burst.every((r) => r.status === 400 || r.status === 429),
     `${throttled} of ${burst.length} throttled, first at attempt ${firstRefusal}; statuses ${JSON.stringify(burstStatuses)}`);
   // ---------------- summary
   const byCase = {};

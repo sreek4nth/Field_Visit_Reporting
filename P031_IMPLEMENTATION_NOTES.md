@@ -29,15 +29,23 @@ and byte-identical CSV (BOM, CRLF, quoting, formula neutralization, local offset
 ## Deliberate differences
 - No cookies, so no CSRF token: `GET /session/csrf` and `request_verification_failed` are gone; requests without a token are 401.
 - Sign-in throttling is Firebase Authentication's own protection (`too_many_attempts`); the Auth emulator does not throttle.
-  The public activation endpoint keeps its own per-client, per-minute limiter (20/min production, 60/min in the emulator project),
-  shared by all function instances through Firestore `rateLimits` documents (one per hashed client address and minute).
-    The counter uses atomic increments, so a burst cannot fail with transaction contention; a simultaneous burst may be refused
-  slightly early (over-counting is the safe direction), and the request is refused if the counter cannot be updated.
+  The public activation endpoint keeps its own per-minute limits, shared by all function instances through Firestore
+  `rateLimits` documents: per caller address (20/min production, 60/min emulator; stored only as a hash) and per activation
+  link (10/min), which no request header can influence. Counters use atomic increments (no contention aborts); a simultaneous
+  burst may be refused slightly early (over-counting is the safe direction), and a request is refused if a counter cannot be
+  updated.
+- **Caller address (review item 1)**: `X-Forwarded-For` is caller-controlled on the left; Google's front end and Firebase Hosting
+  append on the right. `functions/src/client-address.ts` uses only the rightmost `FORWARDED_TRUSTED_ENTRIES` entries
+  (0 = ignore the header; emulators pass it through unchanged). Express `trust proxy` is off. Production starts at 1 (safe:
+  can only group callers together); P3.2 measures the real chain (`activation_attempt` log line, entry count only) and sets
+  the exact value. Verified by F031-03: forged headers on every request do not bypass either limit.
 - Imported accounts get no password hash; owners use `set-owner-password`, executives a new link (`account_reactivated` audit).
   Open P03 invitations are closed at import because their links point at the old host.
 - Anonymous requests with a non-UUID ID get 401 (authentication runs before the ID check); signed-in requests still get 404.
 
 ## Known limits (pilot scale)
+- Local Functions emulator: a large simultaneous burst (70 requests at once) times out at the Hosting emulator (504);
+  F031 sends bursts in waves of 5. A realistic concurrency check against the hosted pilot is part of P3.2 (review item 3).
 - Place lookup loads the team's active places and filters in the function (no Firestore substring search).
 - A report request reads the keys of all matching visits (range capped at 366 days) to give exact totals and groups.
 
