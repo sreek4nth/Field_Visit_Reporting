@@ -419,9 +419,13 @@ async function main() {
   check('All of November for team A reconciles with the database, including P02 visits',
     month.body.totalVisits === monthDb && sum(month.body.byDay) === monthDb && sum(month.body.byExecutive) === monthDb && p02Visits > 0,
     `report ${month.body.totalVisits}, database ${monthDb}, saved through the API ${p02Visits}`);
-  const p02Day = await report(ownerA, { from: '2026-11-23', to: '2026-11-23' });
-  check('P02 visits (23 Nov) are in the owner report with recorded names', p02Day.body.totalVisits > 0 && p02Day.body.items.every((i) => i.placeName && i.executiveName),
-    `${p02Day.body.totalVisits} visits on 23 Nov`);
+    // P3.2-RN: the P02 run day is read from the data (first receipt of a visit saved through the API, team time zone)
+  // instead of the fixed 2026-11-23, so the check also holds on a fresh database. On the P03 baseline it is 23 Nov.
+  const p02DayRow = await q(`SELECT to_char(min("ReceivedAtUtc") AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day FROM visits WHERE "TeamId" = $1 AND "RequestFingerprint" NOT LIKE 'fixture-%'`, [A.teamId]);
+  const p02DayDate = p02DayRow[0]?.day ?? '2026-11-23';
+  const p02Day = await report(ownerA, { from: p02DayDate, to: p02DayDate });
+  check(`P02 visits (${p02DayDate}) are in the owner report with recorded names`, p02Day.body.totalVisits > 0 && p02Day.body.items.every((i) => i.placeName && i.executiveName),
+    `${p02Day.body.totalVisits} visits on ${p02DayDate}`);
   const health = await anon.req('GET', '/health');
   check('P00 health unchanged', health.status === 200 && health.text === 'Healthy');
 
