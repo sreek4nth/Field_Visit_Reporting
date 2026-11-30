@@ -13,6 +13,10 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import pg from 'pg';
 
+// P3.2-RN deviation (documented): the head is P02_Visits, or P02_Visits followed only by the reviewed key-ring migration.
+const acceptedHead = (ids) => /_P02_Visits$/.test(ids.at(-1) ?? '') ||
+  (/_P32RN_DataProtectionKeys$/.test(ids.at(-1) ?? '') && /_P02_Visits$/.test(ids.at(-2) ?? ''));
+
 const BASE = (process.env.FV_BASE_URL ?? 'http://127.0.0.1:5090').replace(/\/$/, '');
 const OWNER_PASSWORD = process.env.FIELDVISIT_BOOTSTRAP_PASSWORD ?? '';
 const OWNER_A = process.env.FV_OWNER_A_EMAIL ?? 'owner.a@example.test';
@@ -184,7 +188,7 @@ async function main() {
   // ---------------- fixture
   section('FIX', 'Synthetic reporting fixture');
   const migrations = (await q('SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"')).map((r) => r.MigrationId);
-  check('Schema at the accepted P02 migration head (P03 adds no migration)', /_P02_Visits$/.test(migrations.at(-1) ?? ''), migrations.join(' -> '));
+    check('Schema at the accepted P02 migration head (P03 adds no migration; P3.2-RN adds only the key-ring table)', acceptedHead(migrations), migrations.join(' -> '));
   const ownerA = new Client('owner A');
   const ownerB = new Client('owner B');
   const sa = await ownerA.signIn(OWNER_A, OWNER_PASSWORD);

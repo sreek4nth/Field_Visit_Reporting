@@ -1,0 +1,21 @@
+# Keep the build context small and free of local data, builds and secrets.
+.git
+.vs
+.vscode
+.artifacts
+**/node_modules
+**/bin
+**/obj
+**/dist
+tests
+docs
+*-repomix.md
+baseline-repomix.md
+**/*-evidence.json
+**/*.csv
+**/.env*
+**/*.pfx
+**/*.p12
+**/*.log
+Dockerfile
+.dockerignore

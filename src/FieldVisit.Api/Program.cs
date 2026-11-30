@@ -7,6 +7,7 @@ using FieldVisit.Api.Endpoints;
 using FieldVisit.Api.Reports;
 using FieldVisit.Api.Visits;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,28 @@ builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+// P3.2-RN: the public HTTPS origin (Render) gets Secure cookies regardless of the proxy's internal HTTP scheme.
+var httpsOrigin = access.PublicOrigin.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+var cookieSecurity = httpsOrigin ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+
+// P3.2-RN: session and request-verification keys survive restarts and spin-down. The key ring lives in PostgreSQL,
+// each key encrypted with a certificate that exists only in the host's secret settings. Required on an HTTPS origin.
+var keyRing = builder.Services.AddDataProtection()
+    .SetApplicationName("FieldVisit")
+    .PersistKeysToDbContext<AppDbContext>();
+var keyCertificate = DataProtectionCertificate.Load(builder.Configuration);
+if (keyCertificate is not null)
+{
+    keyRing.ProtectKeysWithCertificate(keyCertificate).UnprotectKeysWithAnyCertificate(keyCertificate);
+}
+else if (command is null && httpsOrigin)
+{
+    Console.Error.WriteLine(
+        "error: Access__PublicOrigin is HTTPS, so the key ring must be encrypted. Set DataProtection__CertificateBase64 " +
+        "and DataProtection__CertificatePassword in the host's secret settings.");
+    return 1;
+}
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<VisitService>();
 builder.Services.AddScoped<ReportService>();
@@ -59,7 +82,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = "fv.session";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // Secure on HTTPS deployments
+    options.Cookie.SecurePolicy = cookieSecurity; // Always Secure on the public HTTPS origin
     options.ExpireTimeSpan = TimeSpan.FromHours(access.SessionHours);
     options.SlidingExpiration = true;
     options.Events.OnRedirectToLogin = context =>
@@ -80,7 +103,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.Name = "fv.csrf";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SecurePolicy = cookieSecurity;
 });
 
 builder.Services.AddRateLimiter(options =>
@@ -90,14 +113,22 @@ builder.Services.AddRateLimiter(options =>
         context.HttpContext, StatusCodes.Status429TooManyRequests, "too_many_attempts",
         "Too many attempts. Wait a minute and try again."));
     options.AddPolicy(SessionEndpoints.CredentialsRateLimit, http =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            $"{http.Connection.RemoteIpAddress}|{http.Request.Path}", // sign-in and activation counted separately
+    {
+        // P3.2-RN: behind Render the socket address is the proxy's, so the caller is taken only from the entries the
+        // proxy appended (Access:ForwardedTrustedEntries). The entry count (no addresses) is logged to measure it.
+        var forwardedFor = http.Request.Headers["X-Forwarded-For"].ToString();
+        http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("FieldVisit.ClientAddress")
+            .LogInformation("credential_attempt forwardedEntries={ForwardedEntries}", ClientAddress.Count(forwardedFor));
+        var caller = ClientAddress.Resolve(forwardedFor, http.Connection.RemoteIpAddress?.ToString(), access.ForwardedTrustedEntries);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{caller}|{http.Request.Path}", // sign-in and activation counted separately
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = access.CredentialPermitsPerMinute,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
-            }));
+            });
+    });
 });
 
 var app = builder.Build();

@@ -1,17 +1,21 @@
 using FieldVisit.Api.Common;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace FieldVisit.Api.Data;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityUserContext<Account, Guid>(options)
+    : IdentityUserContext<Account, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<Team> Teams => Set<Team>();
         public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<Activation> Activations => Set<Activation>();
     public DbSet<AccessAuditEvent> AccessAuditEvents => Set<AccessAuditEvent>();
     public DbSet<Place> Places => Set<Place>();
+    
+    /// <summary>ASP.NET Core Data Protection key ring (session and request-verification keys), encrypted at rest.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -90,7 +94,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             place.HasOne<Team>().WithMany().HasForeignKey(p => p.TeamId).OnDelete(DeleteBehavior.Restrict);
             place.HasIndex(p => new { p.TeamId, p.IsActive, p.Name });
         });
-        
+                // P3.2-RN: keys survive container restarts; each key's XML is encrypted with a certificate held only in the
+        // host's secret settings (see DataProtectionCertificate).
+        builder.Entity<DataProtectionKey>().ToTable("data_protection_keys");
         builder.Entity<Visit>(visit =>
         {
             visit.ToTable("visits", table =>

@@ -12,6 +12,10 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import pg from 'pg';
 
+// P3.2-RN deviation (documented): the head is P02_Visits, or P02_Visits followed only by the reviewed key-ring migration.
+const acceptedHead = (ids) => /_P02_Visits$/.test(ids.at(-1) ?? '') ||
+  (/_P32RN_DataProtectionKeys$/.test(ids.at(-1) ?? '') && /_P02_Visits$/.test(ids.at(-2) ?? ''));
+
 const BASE = (process.env.FV_BASE_URL ?? 'http://127.0.0.1:5090').replace(/\/$/, '');
 const OWNER_PASSWORD = process.env.FIELDVISIT_BOOTSTRAP_PASSWORD ?? '';
 const OWNER_A = process.env.FV_OWNER_A_EMAIL ?? 'owner.a@example.test';
@@ -149,7 +153,7 @@ async function main() {
   const migrations = await q('SELECT "MigrationId", "ProductVersion" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"');
   const ids = migrations.map((m) => m.MigrationId);
   check('Migration history has the P01 migration followed by the P02 visits migration',
-    ids.some((m) => m.endsWith('_P01_AccessAndPlaces')) && /_P02_Visits$/.test(ids.at(-1) ?? ''), ids.join(' -> '));
+        ids.some((m) => m.endsWith('_P01_AccessAndPlaces')) && acceptedHead(ids), ids.join(' -> '));
   const priorPlaces = await count(`SELECT count(*) FROM places WHERE "Name" = 'Lakeside Clinic'`);
   const priorAccounts = await count('SELECT count(*) FROM accounts');
   check('P01 data kept through the upgrade', priorPlaces >= 1 && priorAccounts >= 2, `${priorAccounts} accounts, ${priorPlaces} earlier 'Lakeside Clinic' places`);
