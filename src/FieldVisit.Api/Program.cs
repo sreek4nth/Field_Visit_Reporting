@@ -137,7 +137,16 @@ if (command is not null)
 {
     return await OperatorCommands.RunAsync(app, command, hostArgs);
 }
-
+// P3.2-RN: Render terminates TLS and forwards plain HTTP inside its network; the container is reachable only through
+// the public HTTPS origin. Mark requests as HTTPS so Secure cookies and request verification work (no header is trusted).
+if (httpsOrigin)
+{
+    app.Use((context, next) =>
+    {
+        context.Request.Scheme = "https";
+        return next(context);
+    });
+}
 app.UseExceptionHandler();
 
 // Protected responses, credential operations and exports must not be cached.
