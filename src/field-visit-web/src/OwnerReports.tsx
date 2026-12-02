@@ -3,6 +3,7 @@ import {
   api, ApiError, locationStatusLabels, outcomeLabels, placeTypeLabels,
   type Executive, type PlaceType, type ReportQuery, type VisitDetail, type VisitReport,
 } from './api';
+import { mapsUrlForCapturedLocation } from './mapsLink';
 
 /**
  * Owner Visit Reports (Set 02 02_UI_and_Business_Reference.md, Owner Reports and Owner Visit Detail).
@@ -328,6 +329,8 @@ function VisitDetailView({ id, timeZone, onBack, onSessionEnded }:
   }, [id, attempt, onSessionEnded]);
 
   const zone = timeZone;
+  // Built only from the detail loaded for this visit ID, so another visit's coordinates are never used.
+  const mapsUrl = state === 'ready' && detail && detail.id === id ? mapsUrlForCapturedLocation(detail.location) : null;
   return (
     <section className="panel" aria-labelledby="detail-title">
       <button type="button" className="link-button" onClick={onBack}>← Back to report</button>
@@ -351,9 +354,17 @@ function VisitDetailView({ id, timeZone, onBack, onSessionEnded }:
               {locationStatusLabels[detail.location.status]}
             </span>
             {detail.location.status === 'captured' && detail.location.latitude !== null ? (
-              <span className="coords">
-                {detail.location.latitude.toFixed(6)}, {detail.location.longitude!.toFixed(6)} · accuracy ±{Math.round(detail.location.accuracyMetres!)} m
-              </span>
+              <>
+                <span className="coords">
+                  {detail.location.latitude.toFixed(6)}, {detail.location.longitude!.toFixed(6)} · accuracy ±{Math.round(detail.location.accuracyMetres!)} m
+                </span>
+                {mapsUrl && (
+                  <a className="maps-link" href={mapsUrl} target="_blank" rel="noopener noreferrer"
+                    aria-label="View recorded visit location on Google Maps (opens in a new tab)">
+                    View on Google Maps
+                  </a>
+                )}
+              </>
             ) : (
               <span className="coords">No coordinates were recorded for this visit.</span>
             )}

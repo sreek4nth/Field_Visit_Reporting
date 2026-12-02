@@ -161,4 +161,7 @@ textarea:focus-visible { outline: 3px solid #172c25; outline-offset: 2px; }
 .detail dd { margin: 0; overflow-wrap: anywhere; }
 .detail .note { white-space: pre-wrap; }
 .coords { display: block; margin-top: .35rem; font-variant-numeric: tabular-nums; }
+.maps-link { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; margin-top: .5rem; padding: .5rem 1rem; border-radius: .5rem; background: #e6efe8; color: #15594a; font-weight: 600; text-decoration: none; }
+.maps-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.maps-link:focus-visible { outline: 3px solid #172c25; outline-offset: 3px; }
 @media (max-width: 24rem) { .detail { grid-template-columns: 1fr; } .detail dd { margin-bottom: .4rem; } }
