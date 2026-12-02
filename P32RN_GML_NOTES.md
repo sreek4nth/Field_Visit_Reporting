@@ -1,7 +1,7 @@
 # P3.2-RN Google Maps Location Link (GML) — Notes
 
 Brief: "Google Maps Location Enhancement" (post-UAT improvement). Branch `p32rn-maps-link` from `98afbba`
-(`p32-render-neon-uat`). **Not deployed**: hosted baseline stays `4608ffd` until review acceptance.
+(`p32-render-neon-uat`). Approved by the owner on WhatsApp, 2 Dec 2026, and deployed to Render as `410e279` the same day (previous `4608ffd`).
 
 ## Change (frontend only)
 | File | Change |
@@ -15,18 +15,18 @@ No API, database, GPS capture, visit save, report, CSV, authorization, CSRF or i
 SDK, iframe or automatic map request: Google Maps is contacted only when the owner clicks. Unavailable location keeps
 "No coordinates were recorded for this visit." with no link. No "verified visit" label.
 
-## Results (local, 2 Dec 2026)
+## Results (2 Dec 2026)
 | ID | Result |
 |---|---|
 | GML-01 | Pass — captured visit shows the link; Google Maps pin at the recorded 12.971600, 77.594600 (fictional test point) |
 | GML-02 | Pass — unavailable visit shows the original message, no link |
 | GML-03 | Pass — 15/15 helper checks (valid, negative, edge ±90/±180, zero; unavailable, null, NaN, ±Infinity, out of range, string values, missing location → no URL) |
 | GML-04 | Pass — link uses the opened visit's coordinates |
-| GML-05 | Pending — installed Android PWA on hosted HTTPS, after review acceptance and deploy |
+| GML-05 | Pass (hosted, 2 Dec) — installed Android app: link opens the Google Maps app at the pin; Back returns to the visit detail |
 | GML-06 | Pass — desktop Chrome: visible focus outline, Enter opens a new tab; narrow phone width (Pixel 9 emulation) without clipping |
-| GML-07 | Server unchanged: P03 A08 re-run passed (executive 403, anonymous 401, cross-team 404). Hosted re-check after deploy |
+| GML-07 | Pass — server unchanged; P03 A08 re-run passed (executive 403, anonymous 401, cross-team 404); hosted anonymous report API 401 |
 | GML-08 | Pass — web build (tsc + vite); P01 60/60, P02 46/46, P03 40/40 against the local API |
 
-## Deploy and rollback (after acceptance)
-Merge `p32rn-maps-link` into `p32-render-neon-uat`, Render Manual Deploy, then GML-05 and GML-07 on the hosted site.
+## Deploy and rollback
+Fast-forwarded `p32-render-neon-uat` to `410e279`, Render Manual Deploy; hosted PC and Android checks passed.
 Rollback: Render → Rollback to the `4608ffd` deploy. No data or migration involved.

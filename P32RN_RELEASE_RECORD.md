@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Release | P3.2-RN UAT |
-| Revision | `4608ffd` on `p32-render-neon-uat` (base P03 `b0ba49d`) |
+| Revision | `410e279` on `p32-render-neon-uat` (base P03 `b0ba49d`); deployed 2 Dec 2026. Previous deploy `4608ffd` (1 Dec) |
 | App URL | https://field-visit-uat.onrender.com |
 | Hosting | Render Free (Docker, Singapore), service `field-visit-uat`, in the developer's own account |
 | Database | Neon Free, project `field-visit-uat` (AWS Singapore), branch `production`, database `neondb` |
@@ -43,6 +43,13 @@ Android phone, Chrome, app installed to the home screen and opened from the icon
 
 Note: the executive in this run was the tester's own account (consented), not fictional; it was deactivated at the end.
 Screenshots showing real coordinates are kept privately; published copies are blurred.
+
+## Post-UAT change: Google Maps link (GML) — 2 Dec 2026
+Owner Visit Detail shows "View on Google Maps" for captured locations (frontend only, no API key). Brief: Google Maps
+Location Enhancement. Owner approval on WhatsApp, 2 Dec 2026 ("Good.. pls update"). Commit `410e279`, deployed to Render
+the same day. Local: GML-01–04, 06, 08 pass (helper 15/15; P01 60/60, P02 46/46, P03 40/40). Hosted: link and unavailable
+path checked on PC; installed Android app opens Google Maps and returns to the visit (GML-05); anonymous report API 401
+(GML-07). Details in `P32RN_GML_NOTES.md`. Rollback: Render → Rollback to the `4608ffd` deploy.
 
 ## Evidence
 `F:\P32RN_evidence\hosted\` and `F:\P32RN_evidence\phone\` on the developer's PC; zipped into the release assets.
